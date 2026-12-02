@@ -1,4 +1,4 @@
-name: Render India to USA Video
+name: Render Qeloris Map Videos
 
 on:
   workflow_dispatch:
@@ -24,12 +24,22 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Render MP4
+      - name: Render India to USA
         run: npx remotion render src/index.ts IndiaToUSA out/india-to-usa.mp4
 
-      - name: Upload video
+      - name: Render Universal Map
+        run: npx remotion render src/index.ts UniversalMap out/universal-map.mp4
+
+      - name: Upload India USA video
         uses: actions/upload-artifact@v4
         with:
           name: India-to-USA-MP4
           path: out/india-to-usa.mp4
+          if-no-files-found: error
+
+      - name: Upload Universal Map video
+        uses: actions/upload-artifact@v4
+        with:
+          name: Universal-Map-MP4
+          path: out/universal-map.mp4
           if-no-files-found: error
