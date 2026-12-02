@@ -12,16 +12,15 @@ import {
 import {feature} from 'topojson-client';
 import worldData from 'world-atlas/countries-110m.json';
 
-export const UNIVERSAL_MAP_CONFIG = {
-  title: 'A JOURNEY ACROSS THE WORLD',
-  subtitle: 'QELORIS • WORLD EXPLAINED',
-  originName: 'NEW DELHI, INDIA',
-  destinationName: 'NEW YORK, USA',
-  origin: [77.2090, 28.6139] as [number, number],
-  destination: [-74.0060, 40.7128] as [number, number],
+export type UniversalMapProps = {
+  originName: string;
+  destinationName: string;
+  origin: [number, number];
+  destination: [number, number];
 };
 
 const topology = worldData as any;
+
 const countries = feature(
   topology,
   topology.objects.countries,
@@ -35,46 +34,95 @@ const projection = geoNaturalEarth1().fitExtent(
 const pathGenerator = geoPath(projection);
 const mapPath = pathGenerator(countries) || '';
 
-const interpolateRoute = geoInterpolate(
-  UNIVERSAL_MAP_CONFIG.origin,
-  UNIVERSAL_MAP_CONFIG.destination,
-);
-
-const routeCoordinates = Array.from(
-  {length: 121},
-  (_, i) => interpolateRoute(i / 120),
-);
-
-const routePath = pathGenerator({
-  type: 'LineString',
-  coordinates: routeCoordinates,
-}) || '';
-
-const originPoint = projection(UNIVERSAL_MAP_CONFIG.origin);
-const destinationPoint = projection(UNIVERSAL_MAP_CONFIG.destination);
-
-export const UniversalMap: React.FC = () => {
+export const UniversalMap: React.FC<UniversalMapProps> = ({
+  originName,
+  destinationName,
+  origin,
+  destination,
+}) => {
   const frame = useCurrentFrame();
+
+  const interpolateRoute = geoInterpolate(origin, destination);
+
+  const routeCoordinates = Array.from(
+    {length: 181},
+    (_, i) => interpolateRoute(i / 180),
+  );
+
+  const routePath = pathGenerator({
+    type: 'LineString',
+    coordinates: routeCoordinates,
+  }) || '';
+
+  const originPoint = projection(origin);
+  const destinationPoint = projection(destination);
 
   const progress = interpolate(
     frame,
     [90, 450],
     [0, 1],
-    {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
+    {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    },
   );
 
   const marker = projection(interpolateRoute(progress));
+
   const intro = interpolate(frame, [0, 35], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
+
+  const renderLocation = (
+    point: [number, number] | null,
+    name: string,
+    color: string,
+  ) => {
+    if (!point) return null;
+
+    const rightSide = point[0] > 1600;
+    const labelX = point[0] + (rightSide ? -17 : 17);
+
+    return (
+      <g opacity={intro}>
+        <circle
+          cx={point[0]}
+          cy={point[1]}
+          r="23"
+          fill={color}
+          opacity=".17"
+        />
+        <circle
+          cx={point[0]}
+          cy={point[1]}
+          r="8"
+          fill={color}
+        />
+        <text
+          x={labelX}
+          y={point[1] - 17}
+          textAnchor={rightSide ? 'end' : 'start'}
+          fill="#FFFFFF"
+          stroke="#071522"
+          strokeWidth="5"
+          paintOrder="stroke"
+          fontSize="23"
+          fontWeight="800"
+          letterSpacing="2"
+          fontFamily="Arial, Helvetica, sans-serif"
+        >
+          {name.toUpperCase()}
+        </text>
+      </g>
+    );
+  };
 
   return (
     <AbsoluteFill
       style={{
         background:
           'radial-gradient(ellipse at 50% 45%, #12334A 0%, #071522 65%, #020711 100%)',
-        fontFamily: 'Arial, Helvetica, sans-serif',
         overflow: 'hidden',
       }}
     >
@@ -88,6 +136,7 @@ export const UniversalMap: React.FC = () => {
           <filter id="mapGlow">
             <feGaussianBlur stdDeviation="9" />
           </filter>
+
           <linearGradient id="routeGradient">
             <stop offset="0%" stopColor="#FFC66D" />
             <stop offset="100%" stopColor="#69E4F2" />
@@ -122,23 +171,9 @@ export const UniversalMap: React.FC = () => {
           strokeDashoffset={1000 * (1 - progress)}
         />
 
-        {[originPoint, destinationPoint].map((point, i) => (
-          <g key={i}>
-            <circle
-              cx={point?.[0]}
-              cy={point?.[1]}
-              r="20"
-              fill={i === 0 ? '#FFC66D' : '#69E4F2'}
-              opacity=".2"
-            />
-            <circle
-              cx={point?.[0]}
-              cy={point?.[1]}
-              r="7"
-              fill={i === 0 ? '#FFC66D' : '#69E4F2'}
-            />
-          </g>
-        ))}
+        {renderLocation(originPoint, originName, '#FFC66D')}
+
+        {renderLocation(destinationPoint, destinationName, '#69E4F2')}
 
         {marker && (
           <g>
@@ -160,79 +195,6 @@ export const UniversalMap: React.FC = () => {
           </g>
         )}
       </svg>
-
-      <div
-        style={{
-          position: 'absolute',
-          top: 75,
-          left: 100,
-          opacity: intro,
-        }}
-      >
-        <div
-          style={{
-            color: '#69E4F2',
-            fontSize: 19,
-            letterSpacing: 7,
-            fontWeight: 700,
-          }}
-        >
-          {UNIVERSAL_MAP_CONFIG.subtitle}
-        </div>
-
-        <div
-          style={{
-            color: '#F4F8FC',
-            fontSize: 48,
-            fontWeight: 900,
-            marginTop: 20,
-          }}
-        >
-          {UNIVERSAL_MAP_CONFIG.title}
-        </div>
-      </div>
-
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 100,
-          left: 110,
-          color: '#FFC66D',
-          fontSize: 24,
-          fontWeight: 800,
-        }}
-      >
-        {UNIVERSAL_MAP_CONFIG.originName}
-      </div>
-
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 100,
-          right: 110,
-          color: '#69E4F2',
-          fontSize: 24,
-          fontWeight: 800,
-          textAlign: 'right',
-        }}
-      >
-        {UNIVERSAL_MAP_CONFIG.destinationName}
-      </div>
-
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 45,
-          left: 0,
-          right: 0,
-          textAlign: 'center',
-          color: '#829BAE',
-          fontSize: 15,
-          letterSpacing: 5,
-        }}
-      >
-        QELORIS • EXPLORE THE WORLD
-      </div>
     </AbsoluteFill>
   );
 };
